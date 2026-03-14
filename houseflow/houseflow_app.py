@@ -1183,3 +1183,10 @@ def addtest(resident: str = Form(...), result: str = Form(...), notes: str = For
     conn.commit()
     conn.close()
     return RedirectResponse("/drugtests", status_code=303)
+
+    import os
+import uvicorn
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 10000))
+    uvicorn.run("houseflow_app:app", host="0.0.0.0", port=port)
