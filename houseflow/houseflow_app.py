@@ -3,6 +3,8 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from starlette.middleware.sessions import SessionMiddleware
 import sqlite3
 from datetime import datetime, date
+import os
+import uvicorn
 
 app = FastAPI()
 app.add_middleware(SessionMiddleware, secret_key="houseflow-secret-change-me")
@@ -111,6 +113,18 @@ def init():
         event_date TEXT,
         event_time TEXT,
         details TEXT
+    )
+    """)
+
+    conn.execute("""
+    CREATE TABLE IF NOT EXISTS meetings(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        day TEXT NOT NULL,
+        time TEXT NOT NULL,
+        title TEXT NOT NULL,
+        location TEXT DEFAULT '',
+        chairperson TEXT DEFAULT '',
+        notes TEXT DEFAULT ''
     )
     """)
 
@@ -236,6 +250,29 @@ def resident_select(conn, name="resident", selected=""):
     return f'<select name="{name}" required>{"".join(options)}</select>'
 
 
+DAY_ORDER = {
+    "Sunday": 0,
+    "Monday": 1,
+    "Tuesday": 2,
+    "Wednesday": 3,
+    "Thursday": 4,
+    "Friday": 5,
+    "Saturday": 6
+}
+
+
+def sort_meetings(rows):
+    return sorted(rows, key=lambda r: (DAY_ORDER.get(r["day"], 99), r["time"]))
+
+
+def meeting_day_options(selected=""):
+    days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+    return "".join(
+        f'<option value="{d}" {"selected" if d == selected else ""}>{d}</option>'
+        for d in days
+    )
+
+
 def nav(request: Request):
     right = ""
     if is_manager(request):
@@ -254,6 +291,7 @@ def nav(request: Request):
     <div class="nav">
         <a href="/">Dashboard</a>
         <a href="/residents">Residents</a>
+        <a href="/meetings">Meetings</a>
         <a href="/events">Events</a>
         <a href="/rent">Rent</a>
         <a href="/supplies">Supplies</a>
@@ -384,7 +422,6 @@ def layout(request: Request, title: str, body: str):
     </html>
     """)
 
-
 @app.get("/login", response_class=HTMLResponse)
 def login_page(request: Request):
     body = """
@@ -399,7 +436,6 @@ def login_page(request: Request):
     </div>
     """
     return layout(request, "Login", body)
-
 
 @app.post("/login")
 def login(request: Request, username: str = Form(...), password: str = Form(...)):
@@ -424,12 +460,10 @@ def login(request: Request, username: str = Form(...), password: str = Form(...)
     """
     return layout(request, "Login Failed", body)
 
-
 @app.get("/logout")
 def logout(request: Request):
     request.session.clear()
     return RedirectResponse("/", status_code=303)
-
 
 @app.get("/", response_class=HTMLResponse)
 def dashboard(request: Request):
@@ -473,6 +507,15 @@ def dashboard(request: Request):
     if not event_rows:
         event_rows = "<tr><td colspan='3'>No upcoming events.</td></tr>"
 
+    today_name = date.today().strftime("%A")
+    meeting_rows_data = sort_meetings(conn.execute("SELECT * FROM meetings").fetchall())
+    todays_meetings = [m for m in meeting_rows_data if m["day"] == today_name]
+    meetings_rows = ""
+    for m in todays_meetings[:5]:
+        meetings_rows += f"<tr><td>{m['time']}</td><td>{m['title']}</td><td>{m['location'] or ''}</td></tr>"
+    if not meetings_rows:
+        meetings_rows = "<tr><td colspan='3'>No meetings scheduled today.</td></tr>"
+
     body = f"""
     <div class="grid">
         <div class="stat"><div>Residents</div><div class="num">{len(residents)}</div></div>
@@ -499,17 +542,26 @@ def dashboard(request: Request):
         </div>
     </div>
 
-    <div class="card">
-        <h2>Upcoming Events</h2>
-        <table>
-            <tr><th>Date</th><th>Title</th><th>Type</th></tr>
-            {event_rows}
-        </table>
+    <div class="two-col">
+        <div class="card">
+            <h2>Today's Meetings</h2>
+            <table>
+                <tr><th>Time</th><th>Title</th><th>Location</th></tr>
+                {meetings_rows}
+            </table>
+        </div>
+
+        <div class="card">
+            <h2>Upcoming Events</h2>
+            <table>
+                <tr><th>Date</th><th>Title</th><th>Type</th></tr>
+                {event_rows}
+            </table>
+        </div>
     </div>
     """
     conn.close()
     return layout(request, "Dashboard", body)
-
 
 @app.get("/residents", response_class=HTMLResponse)
 def residents(request: Request):
@@ -596,7 +648,6 @@ def residents(request: Request):
     conn.close()
     return layout(request, "Residents", body)
 
-
 @app.post("/addresident")
 def addresident(request: Request, name: str = Form(...), bed: str = Form(...), phone: str = Form(""), sobriety_date: str = Form("")):
     deny = manager_required(request)
@@ -624,15 +675,8 @@ def addresident(request: Request, name: str = Form(...), bed: str = Form(...), p
     conn.close()
     return RedirectResponse("/residents", status_code=303)
 
-
 @app.post("/updateresident")
-def updateresident(
-    request: Request,
-    resident_id: int = Form(...),
-    name: str = Form(...),
-    phone: str = Form(""),
-    sobriety_date: str = Form("")
-):
+def updateresident(request: Request, resident_id: int = Form(...), name: str = Form(...), phone: str = Form(""), sobriety_date: str = Form("")):
     deny = manager_required(request)
     if deny:
         return deny
@@ -645,7 +689,6 @@ def updateresident(
     conn.commit()
     conn.close()
     return RedirectResponse("/residents", status_code=303)
-
 
 @app.post("/moveresident")
 def moveresident(request: Request, resident_id: int = Form(...), bed: str = Form(...)):
@@ -671,7 +714,6 @@ def moveresident(request: Request, resident_id: int = Form(...), bed: str = Form
     conn.close()
     return RedirectResponse("/residents", status_code=303)
 
-
 @app.post("/deleteresident")
 def deleteresident(request: Request, resident_id: int = Form(...)):
     deny = manager_required(request)
@@ -684,6 +726,104 @@ def deleteresident(request: Request, resident_id: int = Form(...)):
     conn.close()
     return RedirectResponse("/residents", status_code=303)
 
+@app.get("/meetings", response_class=HTMLResponse)
+def meetings(request: Request):
+    conn = db()
+    rows = sort_meetings(conn.execute("SELECT * FROM meetings").fetchall())
+
+    table_rows = ""
+    for r in rows:
+        delete_btn = ""
+        if is_manager(request):
+            delete_btn = f"""
+            <form method="post" action="/deletemeeting" style="display:inline;">
+                <input type="hidden" name="meeting_id" value="{r['id']}">
+                <button class="danger">Delete</button>
+            </form>
+            """
+        table_rows += f"""
+        <tr>
+            <td>{r['day']}</td>
+            <td>{r['time']}</td>
+            <td>{r['title']}</td>
+            <td>{r['location'] or ''}</td>
+            <td>{r['chairperson'] or ''}</td>
+            <td>{r['notes'] or ''}</td>
+            <td>{delete_btn}</td>
+        </tr>
+        """
+
+    if not table_rows:
+        table_rows = '<tr><td colspan="7">No meetings added yet.</td></tr>'
+
+    add_form = ""
+    if is_manager(request):
+        add_form = f"""
+        <div class="card">
+            <h2>Add Meeting Rotation</h2>
+            <form method="post" action="/addmeeting">
+                <select name="day" required>
+                    <option value="">Day</option>
+                    {meeting_day_options()}
+                </select>
+                <input name="time" placeholder="Time (ex: 7:00 PM)" required>
+                <input name="title" placeholder="Meeting Title" required>
+                <input name="location" placeholder="Location">
+                <input name="chairperson" placeholder="Chair / Lead">
+                <input name="notes" placeholder="Notes">
+                <button>Add Meeting</button>
+            </form>
+        </div>
+        """
+
+    body = f"""
+    {add_form}
+
+    <div class="card">
+        <h2>Meeting Rotation</h2>
+        <table>
+            <tr>
+                <th>Day</th>
+                <th>Time</th>
+                <th>Title</th>
+                <th>Location</th>
+                <th>Chair / Lead</th>
+                <th>Notes</th>
+                <th>Actions</th>
+            </tr>
+            {table_rows}
+        </table>
+    </div>
+    """
+    conn.close()
+    return layout(request, "Meetings", body)
+
+@app.post("/addmeeting")
+def addmeeting(request: Request, day: str = Form(...), time: str = Form(...), title: str = Form(...), location: str = Form(""), chairperson: str = Form(""), notes: str = Form("")):
+    deny = manager_required(request)
+    if deny:
+        return deny
+
+    conn = db()
+    conn.execute(
+        "INSERT INTO meetings(day, time, title, location, chairperson, notes) VALUES (?, ?, ?, ?, ?, ?)",
+        (day, time, title, location, chairperson, notes)
+    )
+    conn.commit()
+    conn.close()
+    return RedirectResponse("/meetings", status_code=303)
+
+@app.post("/deletemeeting")
+def deletemeeting(request: Request, meeting_id: int = Form(...)):
+    deny = manager_required(request)
+    if deny:
+        return deny
+
+    conn = db()
+    conn.execute("DELETE FROM meetings WHERE id = ?", (meeting_id,))
+    conn.commit()
+    conn.close()
+    return RedirectResponse("/meetings", status_code=303)
 
 @app.get("/events", response_class=HTMLResponse)
 def events(request: Request):
@@ -774,16 +914,8 @@ def events(request: Request):
     conn.close()
     return layout(request, "Events", body)
 
-
 @app.post("/addevent")
-def addevent(
-    request: Request,
-    title: str = Form(...),
-    event_type: str = Form(...),
-    event_date: str = Form(...),
-    event_time: str = Form(""),
-    details: str = Form("")
-):
+def addevent(request: Request, title: str = Form(...), event_type: str = Form(...), event_date: str = Form(...), event_time: str = Form(""), details: str = Form("")):
     deny = manager_required(request)
     if deny:
         return deny
@@ -797,7 +929,6 @@ def addevent(
     conn.close()
     return RedirectResponse("/events", status_code=303)
 
-
 @app.post("/deleteevent")
 def deleteevent(request: Request, event_id: int = Form(...)):
     deny = manager_required(request)
@@ -809,7 +940,6 @@ def deleteevent(request: Request, event_id: int = Form(...)):
     conn.commit()
     conn.close()
     return RedirectResponse("/events", status_code=303)
-
 
 @app.get("/rent", response_class=HTMLResponse)
 def rent(request: Request):
@@ -865,7 +995,6 @@ def rent(request: Request):
     conn.close()
     return layout(request, "Rent", body)
 
-
 @app.post("/genrent")
 def genrent(request: Request):
     deny = manager_required(request)
@@ -885,7 +1014,6 @@ def genrent(request: Request):
     conn.close()
     return RedirectResponse("/rent", status_code=303)
 
-
 @app.post("/markpaid")
 def markpaid(request: Request, rent_id: int = Form(...)):
     deny = manager_required(request)
@@ -897,7 +1025,6 @@ def markpaid(request: Request, rent_id: int = Form(...)):
     conn.commit()
     conn.close()
     return RedirectResponse("/rent", status_code=303)
-
 
 @app.get("/supplies", response_class=HTMLResponse)
 def supplies(request: Request):
@@ -958,7 +1085,6 @@ def supplies(request: Request):
     conn.close()
     return layout(request, "Supplies", body)
 
-
 @app.post("/addsupply")
 def addsupply(resident: str = Form(...), item: str = Form(...)):
     conn = db()
@@ -969,7 +1095,6 @@ def addsupply(resident: str = Form(...), item: str = Form(...)):
     conn.commit()
     conn.close()
     return RedirectResponse("/supplies", status_code=303)
-
 
 @app.post("/updatesupply")
 def updatesupply(request: Request, supply_id: int = Form(...), status: str = Form(...)):
@@ -982,7 +1107,6 @@ def updatesupply(request: Request, supply_id: int = Form(...), status: str = For
     conn.commit()
     conn.close()
     return RedirectResponse("/supplies", status_code=303)
-
 
 @app.get("/overnights", response_class=HTMLResponse)
 def overnights(request: Request):
@@ -1045,7 +1169,6 @@ def overnights(request: Request):
     conn.close()
     return layout(request, "Overnights", body)
 
-
 @app.post("/addovernight")
 def addovernight(resident: str = Form(...), dateout: str = Form(...), datein: str = Form(...)):
     conn = db()
@@ -1056,7 +1179,6 @@ def addovernight(resident: str = Form(...), dateout: str = Form(...), datein: st
     conn.commit()
     conn.close()
     return RedirectResponse("/overnights", status_code=303)
-
 
 @app.post("/updateovernight")
 def updateovernight(request: Request, overnight_id: int = Form(...), status: str = Form(...)):
@@ -1069,7 +1191,6 @@ def updateovernight(request: Request, overnight_id: int = Form(...), status: str
     conn.commit()
     conn.close()
     return RedirectResponse("/overnights", status_code=303)
-
 
 @app.get("/checkin", response_class=HTMLResponse)
 def checkin(request: Request):
@@ -1115,7 +1236,6 @@ def checkin(request: Request):
     conn.close()
     return layout(request, "Check In / Out", body)
 
-
 @app.post("/checkin_action")
 def checkin_action(resident: str = Form(...), action: str = Form(...), note: str = Form("")):
     conn = db()
@@ -1126,7 +1246,6 @@ def checkin_action(resident: str = Form(...), action: str = Form(...), note: str
     conn.commit()
     conn.close()
     return RedirectResponse("/checkin", status_code=303)
-
 
 @app.get("/drugtests", response_class=HTMLResponse)
 def drugtests(request: Request):
@@ -1172,7 +1291,6 @@ def drugtests(request: Request):
     conn.close()
     return layout(request, "Drug Tests", body)
 
-
 @app.post("/addtest")
 def addtest(resident: str = Form(...), result: str = Form(...), notes: str = Form("")):
     conn = db()
@@ -1183,9 +1301,6 @@ def addtest(resident: str = Form(...), result: str = Form(...), notes: str = For
     conn.commit()
     conn.close()
     return RedirectResponse("/drugtests", status_code=303)
-
-    import os
-import uvicorn
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 10000))
