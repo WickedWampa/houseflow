@@ -12,7 +12,7 @@ APP_TITLE = "HouseFlow"
 HOUSE_NAME = "New Life Sober Living"
 RENT_AMOUNT = 200
 
-DB_PATH = os.path.join(os.environ.get("RENDER_DISK_ROOT", "."), "houseflow.db")
+DB_PATH = "/var/data/houseflow.db"
 SESSION_SECRET = os.environ.get("SESSION_SECRET", "change-this-now")
 MANAGER_USERNAME = os.environ.get("MANAGER_USERNAME", "manager")
 MANAGER_PASSWORD = os.environ.get("MANAGER_PASSWORD", "houseflow123")
