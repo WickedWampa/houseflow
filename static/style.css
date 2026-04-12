@@ -1,1 +1,95 @@
 
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #0b0b0b;
+    color: #f5f5f5;
+}
+
+.topbar {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding: 18px 24px;
+    background: #111;
+    border-bottom: 1px solid #222;
+}
+
+.topbar h1 {
+    margin: 0;
+    color: white;
+}
+
+.sub {
+    color:#aaa;
+    font-size: 13px;
+}
+
+.nav {
+    display:flex;
+    gap:14px;
+    padding: 14px 24px;
+    border-bottom:1px solid #222;
+}
+
+.nav a {
+    color:#bbb;
+    text-decoration:none;
+}
+
+.nav a:hover {
+    color:#e53935;
+}
+
+.card {
+    background:#141414;
+    border:1px solid #222;
+    border-radius:12px;
+    padding:18px;
+    margin-bottom:18px;
+}
+
+button {
+    background:#e53935;
+    color:white;
+    border:none;
+    border-radius:8px;
+    padding:8px 14px;
+    cursor:pointer;
+}
+
+button:hover {
+    background:#ff4d4d;
+}
+
+button.alt {
+    background:#333;
+}
+
+button.danger {
+    background:#b71c1c;
+}
+
+table {
+    width:100%;
+    border-collapse:collapse;
+}
+
+th, td {
+    padding:10px;
+    border-bottom:1px solid #222;
+}
+
+tr:hover {
+    background:#1a1a1a;
+}
+
+.pill {
+    padding:4px 8px;
+    border-radius:6px;
+    font-size:12px;
+}
+
+.pending { background:#8a5a00; }
+.approved { background:#1b5e20; }
+.denied { background:#7f1d1d; }
