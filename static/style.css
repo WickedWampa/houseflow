@@ -208,3 +208,16 @@ a:hover {
 .bed-tile a:hover {
     color: #ff5a5a !important;
 }
+/* OVERRIDE ALL link colors */
+.bed-tile a,
+.bed-tile a:visited,
+.bed-tile a:link,
+.bed-tile a:active {
+    color: #7fc8ff !important;
+    text-decoration: none !important;
+}
+
+/* hover */
+.bed-tile a:hover {
+    color: #ff5a5a !important;
+}
