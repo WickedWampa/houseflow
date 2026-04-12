@@ -552,15 +552,17 @@ def dashboard(request: Request):
     assigned = {r["bed"]: r["name"] for r in residents}
 
     bed_cards = []
-    for bed in BEDS:
-        if bed in assigned:
-            content = f'<span class="bed-filled">{assigned[bed]}</span>'
-        else:
-            content = '<span class="bed-open">Open</span>'
+for bed in BEDS:
+    if bed in assigned:
+        content = f'<span class="bed-filled">{assigned[bed]}</span>'
+    else:
+        content = '<span class="bed-open">Open</span>'
 
-        bed_cards.append(
-            f'<div class="bed-tile"><strong>{bed}</strong><div>{content}</div></div>'
-        )
+    bed_cards.append(
+        f'<a class="bed-tile-link" href="/residents?bed={bed}">'
+        f'<div class="bed-tile"><strong>{bed}</strong><div>{content}</div></div>'
+        f'</a>'
+    )
 
     upcoming_events = conn.execute("SELECT * FROM events WHERE event_date >= ? ORDER BY event_date, event_time LIMIT 5", (date.today().strftime("%Y-%m-%d"),)).fetchall()
     event_rows = "".join([f"<tr><td>{e['event_date']}</td><td>{e['title']}</td><td>{status_badge(e['event_type'])}</td></tr>" for e in upcoming_events]) or "<tr><td colspan='3'>No upcoming events.</td></tr>"
