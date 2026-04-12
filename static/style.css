@@ -221,3 +221,29 @@ a:hover {
 .bed-tile a:hover {
     color: #ff5a5a !important;
 }
+/* force bed tile links to stop being browser blue */
+.bed-tile-link,
+.bed-tile-link:link,
+.bed-tile-link:visited,
+.bed-tile-link:hover,
+.bed-tile-link:active {
+    color: inherit !important;
+    text-decoration: none !important;
+}
+
+/* force everything inside the link to inherit too */
+.bed-tile-link * {
+    color: inherit !important;
+    text-decoration: none !important;
+}
+
+/* actual bed text colors */
+.bed-filled {
+    color: #e6e6e6 !important;
+    font-weight: 600;
+}
+
+.bed-open {
+    color: #9aa3af !important;
+    font-style: italic;
+}
