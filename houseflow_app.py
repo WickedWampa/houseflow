@@ -1,6 +1,6 @@
-from fastapi.staticfiles import StaticFiles
 from fastapi import FastAPI, Request, Form
 from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 import sqlite3
 from datetime import datetime, date
@@ -492,7 +492,7 @@ def layout(request: Request, title: str, body: str):
     <html><head>
         <title>{title}</title>
         <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">
-<link rel="stylesheet" href="/static/style.css">
+        <link rel="stylesheet" href="/static/style.css">
     </head><body>{nav(request)}{body}</body></html>
     """)
 
@@ -550,15 +550,18 @@ def dashboard(request: Request):
     upcoming_rows = "".join([f"<tr><td>{name}</td><td>{label}</td></tr>" for _, name, label in upcoming[:5]]) or "<tr><td colspan='2'>No anniversary dates yet.</td></tr>"
 
     assigned = {r["bed"]: r["name"] for r in residents}
-      assigned = {r["bed"]: r["name"] for r in residents}
 
-    bed_cards = [
-        f'<div class="bed-tile"><strong>{bed}</strong><div>'
-        + (f'<span class="bed-filled">{assigned[bed]}</span>' if bed in assigned
-           else '<span class="bed-open">Open</span>')
-        + '</div></div>'
-        for bed in BEDS
-    ]
+    bed_cards = []
+    for bed in BEDS:
+        if bed in assigned:
+            content = f'<span class="bed-filled">{assigned[bed]}</span>'
+        else:
+            content = '<span class="bed-open">Open</span>'
+
+        bed_cards.append(
+            f'<div class="bed-tile"><strong>{bed}</strong><div>{content}</div></div>'
+        )
+
     upcoming_events = conn.execute("SELECT * FROM events WHERE event_date >= ? ORDER BY event_date, event_time LIMIT 5", (date.today().strftime("%Y-%m-%d"),)).fetchall()
     event_rows = "".join([f"<tr><td>{e['event_date']}</td><td>{e['title']}</td><td>{status_badge(e['event_type'])}</td></tr>" for e in upcoming_events]) or "<tr><td colspan='3'>No upcoming events.</td></tr>"
 
