@@ -550,7 +550,7 @@ def dashboard(request: Request):
     upcoming_rows = "".join([f"<tr><td>{name}</td><td>{label}</td></tr>" for _, name, label in upcoming[:5]]) or "<tr><td colspan='2'>No anniversary dates yet.</td></tr>"
 
     assigned = {r["bed"]: r["name"] for r in residents}
-   bed_cards = [
+    bed_cards = [
     f'<div class="bed-tile"><strong>{bed}</strong><div>'
     + (f'<span class="bed-filled">{assigned[bed]}</span>' if bed in assigned
        else '<span class="bed-open">Open</span>')
