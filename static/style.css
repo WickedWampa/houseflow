@@ -189,3 +189,22 @@ a:hover {
 .bed-tile a:hover {
     color: #ff5a5a;
 }
+/* FORCE readable link color */
+a {
+    color: #7fc8ff !important;   /* light blue */
+    text-decoration: none;
+}
+
+a:hover {
+    color: #ff5a5a !important;   /* red on hover */
+}
+
+/* specifically for bed tiles */
+.bed-tile a {
+    color: #7fc8ff !important;
+    font-weight: 500;
+}
+
+.bed-tile a:hover {
+    color: #ff5a5a !important;
+}
