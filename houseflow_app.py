@@ -12,7 +12,7 @@ APP_TITLE = "HouseFlow"
 HOUSE_NAME = "New Life Sober Living"
 RENT_AMOUNT = 200
 
-DB_PATH = os.path.join(os.environ.get("RENDER_DISK_ROOT", "."), "houseflow.db")
+DB_PATH = "/var/data/houseflow.db"
 SESSION_SECRET = os.environ.get("SESSION_SECRET", "change-this-now")
 MANAGER_USERNAME = os.environ.get("MANAGER_USERNAME", "manager")
 MANAGER_PASSWORD = os.environ.get("MANAGER_PASSWORD", "houseflow123")
@@ -386,6 +386,66 @@ def resident_options(conn, selected=""):
     return "".join(options)
 
 
+def get_week_rows(conn, week_type: str):
+    ensure_default_chores(conn)
+    rows = conn.execute(
+        "SELECT * FROM chores WHERE week_type=? ORDER BY floor, chore, day",
+        (week_type,),
+    ).fetchall()
+    return {(r["floor"], r["chore"], r["day"]): r for r in rows}
+
+
+def weekly_chore_select_name(floor: str, chore: str) -> str:
+    return f"weekly_resident__{floor}__{chore}".replace(" ", "_")
+
+
+def build_weekly_slot_editor(conn, week_type: str) -> str:
+    rows = get_week_rows(conn, week_type)
+    sections = []
+    for floor, chore_list in CHORE_LAYOUT.items():
+        body_rows = ""
+        for chore in chore_list:
+            sample = rows[(floor, chore, DAYS[0])]
+            field_name = weekly_chore_select_name(floor, chore)
+            body_rows += (
+                f"<tr>"
+                f"<td><strong>{chore}</strong></td>"
+                f'<td><select name="{field_name}">{resident_options(conn, sample["resident"] or "")}</select></td>'
+                f"</tr>"
+            )
+        sections.append(
+            f'<div class="card"><h2>{floor}</h2>'
+            f'<table><tr><th>Chore</th><th>Assigned Resident For Week</th></tr>{body_rows}</table></div>'
+        )
+    return "".join(sections)
+
+
+def build_daily_readonly_sections(conn, week_type: str) -> str:
+    rows = get_week_rows(conn, week_type)
+    sections = []
+    for floor, chore_list in CHORE_LAYOUT.items():
+        body_rows = ""
+        for chore in chore_list:
+            day_cells = ""
+            for day in DAYS:
+                r = rows[(floor, chore, day)]
+                resident_name = r["resident"] or "--"
+                status = r["status"] or "Pending"
+                cell_class = "done-cell" if status == "Done" else ""
+                day_cells += (
+                    f'<td class="{cell_class}">'
+                    f'<div><strong>{resident_name}</strong></div>'
+                    f'<div>{status_badge(status)}</div>'
+                    f'</td>'
+                )
+            body_rows += f"<tr><td><strong>{chore}</strong></td>{day_cells}</tr>"
+        sections.append(
+            f'<div class="card"><h2>{floor}</h2>'
+            f'<table><tr><th>Chore</th>{"".join(f"<th>{d[:3]}</th>" for d in DAYS)}</tr>{body_rows}</table></div>'
+        )
+    return "".join(sections)
+
+
 def sort_meetings(rows):
     return sorted(rows, key=lambda r: (DAY_ORDER.get(r["day"], 99), r["time"]))
 
@@ -394,225 +454,139 @@ def meeting_day_options(selected=""):
     return "".join(f'<option value="{d}" {"selected" if d == selected else ""}>{d}</option>' for d in DAYS)
 
 
-
 def nav(request: Request):
     if current_role(request):
-        right = f'<div class="top-actions"><span class="pill info">{current_role(request).title()}: {current_user(request)}</span><a class="logout-link" href="/logout">Logout</a></div>'
+        right = f'<span class="pill info">{current_role(request).title()}: {current_user(request)}</span> <a href="/logout">Logout</a>'
     else:
-        right = '<div class="top-actions"><a class="logout-link" href="/login">Login</a></div>'
+        right = '<a href="/login">Login</a>'
 
     links = [
-        ('/', 'Dashboard'),
-        ('/residents', 'Residents'),
-        ('/meetings', 'Meetings'),
-        ('/events', 'Events'),
-        ('/supplies', 'Supplies'),
-        ('/overnights', 'Overnights'),
-        ('/checkin', 'Check In / Out'),
-        ('/chores', 'Chores'),
+        '<a href="/">Dashboard</a>',
+        '<a href="/residents">Residents</a>',
+        '<a href="/meetings">Meetings</a>',
+        '<a href="/events">Events</a>',
+        '<a href="/supplies">Supplies</a>',
+        '<a href="/overnights">Overnights</a>',
+        '<a href="/checkin">Check In / Out</a>',
+        '<a href="/chores">Chores</a>',
     ]
     if is_manager(request):
-        links.extend([('/rent', 'Rent'), ('/drugtests', 'Drug Tests')])
-
-    nav_links = ''.join([f'<a href="{href}">{label}</a>' for href, label in links])
+        links.extend(['<a href="/rent">Rent</a>', '<a href="/drugtests">Drug Tests</a>'])
 
     return f"""
-    <div class="shell">
-        <div class="hero-card">
-            <div class="hero-left">
-                <div class="brand-mark">NL</div>
-                <div>
-                    <div class="eyebrow">New Life Sober Living</div>
-                    <h1>{APP_TITLE}</h1>
-                    <div class="sub">Black / white / red HouseFlow dashboard</div>
-                </div>
-            </div>
-            <div class="hero-right">{right}</div>
+    <div class=\"topbar\">
+        <div>
+            <h1>{APP_TITLE}</h1>
+            <div class=\"sub\">{HOUSE_NAME}</div>
         </div>
-        <div class="nav-wrap">
-            <div class="nav">{nav_links}</div>
-        </div>
+        <div>{right}</div>
     </div>
+    <div class=\"nav\">{' '.join(links)}</div>
     """
-
 
 
 def layout(request: Request, title: str, body: str):
     return HTMLResponse(f"""
-    <html>
-    <head>
+    <html><head>
         <title>{title}</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">
         <style>
             :root {{
-                --bg: #080808;
-                --bg-soft: #111111;
-                --panel: #131313;
-                --panel-2: #181818;
-                --border: #2b2b2b;
+                --bg-main: #090909;
+                --bg-panel: #121212;
+                --bg-panel-2: #181818;
+                --bg-soft: #101010;
+                --border: #2a2a2a;
                 --border-strong: #3a3a3a;
-                --text: #f5f5f5;
-                --text-dim: #b5b5b5;
-                --accent: #d93636;
-                --accent-2: #ff5a52;
-                --accent-dark: #8f1f1f;
-                --success-bg: #16361d;
-                --success-text: #bbf7d0;
-                --warn-bg: #5b3b12;
-                --warn-text: #fde68a;
-                --danger-bg: #5a1616;
-                --danger-text: #fecaca;
-                --info-bg: #2a2a2a;
-                --info-text: #f3f4f6;
-                --shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+                --text-main: #f5f5f5;
+                --text-dim: #b9b9b9;
+                --accent: #d8342a;
+                --accent-2: #ff5a4d;
+                --accent-dark: #8f1f1a;
+                --success: #1f8b4c;
+                --warn: #9a5a12;
+                --info: #303f9f;
+                --shadow: 0 12px 30px rgba(0,0,0,.35);
             }}
-
             * {{ box-sizing: border-box; }}
-
+            html {{ background: var(--bg-main); }}
             body {{
                 font-family: Arial, sans-serif;
                 background:
-                    radial-gradient(circle at top right, rgba(217, 54, 54, 0.12), transparent 24rem),
+                    radial-gradient(circle at top right, rgba(216,52,42,0.12), transparent 28%),
                     linear-gradient(180deg, #070707 0%, #0b0b0b 100%);
-                color: var(--text);
+                color: var(--text-main);
                 margin: 0;
-                padding: 26px;
+                padding: 24px;
             }}
-
+            h1, h2, h3 {{
+                margin-top: 0;
+                letter-spacing: .01em;
+            }}
+            h1 {{
+                font-size: 42px;
+                font-weight: 800;
+                margin-bottom: 4px;
+            }}
+            h2 {{
+                font-size: 18px;
+                font-weight: 800;
+                margin-bottom: 12px;
+            }}
+            h3 {{ font-size: 16px; font-weight: 700; }}
             a {{
                 color: #ffffff;
                 text-decoration: none;
-                transition: 0.18s ease;
+                transition: color .18s ease, opacity .18s ease;
             }}
-
-            a:hover {{
-                color: #ffd1d1;
-            }}
-
-            h1, h2, h3 {{
-                margin-top: 0;
-                letter-spacing: 0.01em;
-            }}
-
-            .shell {{
-                max-width: 1420px;
-                margin: 0 auto 22px;
-            }}
-
-            .hero-card {{
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-                gap: 18px;
-                flex-wrap: wrap;
-                background: linear-gradient(135deg, rgba(217,54,54,0.14), rgba(255,255,255,0.03));
-                border: 1px solid var(--border-strong);
-                border-radius: 22px;
-                padding: 22px 24px;
+            a:hover {{ color: var(--accent-2); }}
+            .topbar {{
+                display:flex;
+                justify-content:space-between;
+                align-items:flex-start;
+                gap:16px;
+                flex-wrap:wrap;
+                margin-bottom:18px;
+                padding: 18px 22px;
+                background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.015));
+                border: 1px solid var(--border);
+                border-radius: 20px;
                 box-shadow: var(--shadow);
-                margin-bottom: 16px;
             }}
-
-            .hero-left {{
-                display: flex;
-                align-items: center;
-                gap: 16px;
-                min-width: 0;
-            }}
-
-            .brand-mark {{
-                width: 58px;
-                height: 58px;
-                border-radius: 50%;
-                display: grid;
-                place-items: center;
-                font-weight: 900;
-                font-size: 20px;
-                background: linear-gradient(180deg, var(--accent), var(--accent-dark));
-                color: white;
-                box-shadow: 0 10px 30px rgba(217, 54, 54, 0.32);
-                border: 1px solid rgba(255,255,255,0.16);
-                flex: 0 0 auto;
-            }}
-
-            .eyebrow {{
-                color: #ffb4b4;
-                text-transform: uppercase;
-                font-size: 12px;
-                letter-spacing: 0.14em;
-                margin-bottom: 6px;
-                font-weight: bold;
-            }}
-
-            .hero-card h1 {{
-                margin: 0;
-                font-size: 40px;
-                line-height: 1;
-            }}
-
             .sub {{
                 color: var(--text-dim);
-                margin-top: 8px;
+                margin-top: 3px;
                 font-size: 14px;
+                letter-spacing: .03em;
+                text-transform: uppercase;
             }}
-
-            .top-actions {{
-                display: flex;
-                align-items: center;
-                gap: 10px;
-                flex-wrap: wrap;
-            }}
-
-            .logout-link {{
-                color: #ffffff;
-                padding: 10px 14px;
-                border-radius: 999px;
-                border: 1px solid var(--border-strong);
-                background: rgba(255,255,255,0.03);
-            }}
-
-            .logout-link:hover {{
-                background: rgba(217, 54, 54, 0.18);
-                border-color: rgba(217, 54, 54, 0.45);
-            }}
-
-            .nav-wrap {{
-                background: rgba(255,255,255,0.02);
+            .nav {{
+                display:flex;
+                gap:10px;
+                flex-wrap:wrap;
+                padding: 12px;
+                margin-bottom: 24px;
+                background: rgba(255,255,255,.02);
                 border: 1px solid var(--border);
                 border-radius: 18px;
-                padding: 8px;
                 box-shadow: var(--shadow);
             }}
-
-            .nav {{
-                display: flex;
-                gap: 8px;
-                flex-wrap: wrap;
-            }}
-
             .nav a {{
-                padding: 11px 14px;
-                border-radius: 12px;
-                color: #ececec;
-                background: transparent;
+                padding: 10px 14px;
+                border-radius: 999px;
                 border: 1px solid transparent;
-                font-weight: bold;
+                color: var(--text-dim);
+                background: transparent;
                 font-size: 14px;
+                font-weight: 700;
             }}
-
             .nav a:hover {{
-                background: rgba(217, 54, 54, 0.16);
-                border-color: rgba(217, 54, 54, 0.42);
-                color: white;
+                color: #fff;
+                background: rgba(216,52,42,.12);
+                border-color: rgba(216,52,42,.25);
             }}
-
-            .page {{
-                max-width: 1420px;
-                margin: 0 auto;
-            }}
-
             .card {{
-                background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+                background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.015));
                 border: 1px solid var(--border);
                 border-radius: 18px;
                 padding: 20px;
@@ -620,177 +594,124 @@ def layout(request: Request, title: str, body: str):
                 overflow-x: auto;
                 box-shadow: var(--shadow);
             }}
-
             .grid {{
-                display: grid;
-                grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-                gap: 14px;
+                display:grid;
+                grid-template-columns:repeat(auto-fit, minmax(220px,1fr));
+                gap:14px;
             }}
-
             .stat {{
-                background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+                background: linear-gradient(180deg, rgba(216,52,42,.08), rgba(255,255,255,.02));
                 border: 1px solid var(--border);
                 border-radius: 18px;
-                padding: 18px;
+                padding: 16px;
                 box-shadow: var(--shadow);
             }}
-
-            .stat > div:first-child {{
-                color: var(--text-dim);
-                font-size: 13px;
-                text-transform: uppercase;
-                letter-spacing: 0.08em;
-            }}
-
             .num {{
                 font-size: 30px;
-                font-weight: 900;
-                color: #ffffff;
+                font-weight: 800;
+                color: #fff;
                 margin-top: 8px;
             }}
-
             input, button, select, textarea {{
-                background: #101010;
-                color: white;
+                background: var(--bg-soft);
+                color: var(--text-main);
                 border: 1px solid var(--border-strong);
                 border-radius: 12px;
-                padding: 11px 12px;
+                padding: 10px 12px;
                 margin: 4px 4px 4px 0;
-                outline: none;
-                transition: 0.18s ease;
+                transition: border-color .18s ease, box-shadow .18s ease, transform .12s ease;
             }}
-
             input:focus, select:focus, textarea:focus {{
-                border-color: rgba(217, 54, 54, 0.7);
-                box-shadow: 0 0 0 3px rgba(217, 54, 54, 0.16);
+                outline: none;
+                border-color: rgba(216,52,42,.85);
+                box-shadow: 0 0 0 3px rgba(216,52,42,.15);
             }}
-
             textarea {{
-                min-height: 86px;
+                min-height: 78px;
                 width: 100%;
                 max-width: 560px;
-                resize: vertical;
             }}
-
             button {{
                 cursor: pointer;
                 background: linear-gradient(180deg, var(--accent-2), var(--accent));
                 color: white;
-                font-weight: bold;
-                border-color: rgba(255,255,255,0.08);
-                box-shadow: 0 8px 24px rgba(217,54,54,0.2);
+                font-weight: 800;
+                border-color: rgba(216,52,42,.55);
             }}
-
             button:hover {{
                 transform: translateY(-1px);
-                box-shadow: 0 12px 28px rgba(217,54,54,0.28);
+                box-shadow: 0 10px 18px rgba(216,52,42,.18);
             }}
-
             button.danger {{
-                background: linear-gradient(180deg, #ff6961, #a92020);
-            }}
-
-            button.alt {{
-                background: linear-gradient(180deg, #2a2a2a, #1a1a1a);
+                background: linear-gradient(180deg, #dc2626, #b91c1c);
+                border-color: #7f1d1d;
                 color: white;
             }}
-
+            button.alt {{
+                background: linear-gradient(180deg, #2b2b2b, #1e1e1e);
+                border-color: var(--border-strong);
+                color: white;
+            }}
             table {{
                 width: 100%;
-                border-collapse: separate;
-                border-spacing: 0;
+                border-collapse: collapse;
             }}
-
             th, td {{
-                text-align: left;
+                text-align:left;
                 padding: 12px 10px;
                 border-bottom: 1px solid var(--border);
                 vertical-align: top;
             }}
-
             th {{
-                color: #f2d8d8;
-                font-size: 12px;
-                text-transform: uppercase;
-                letter-spacing: 0.08em;
-                background: rgba(255,255,255,0.02);
-                position: sticky;
-                top: 0;
-            }}
-
-            tr:hover td {{
-                background: rgba(255,255,255,0.02);
-            }}
-
-            .pill {{
-                display: inline-block;
-                padding: 5px 10px;
-                border-radius: 999px;
-                font-size: 12px;
-                font-weight: bold;
-                border: 1px solid rgba(255,255,255,0.06);
-            }}
-
-            .pending {{ background: var(--warn-bg); color: var(--warn-text); }}
-            .approved {{ background: var(--success-bg); color: var(--success-text); }}
-            .denied {{ background: var(--danger-bg); color: var(--danger-text); }}
-            .due {{ background: #4b1f1f; color: #ffdddd; }}
-            .paid {{ background: #232323; color: #f0f0f0; }}
-            .muted {{ background: #222222; color: #c7c7c7; }}
-            .info {{ background: #ffffff; color: #111111; }}
-
-            .small {{
-                color: var(--text-dim);
+                color: #ffffff;
                 font-size: 13px;
+                letter-spacing: .04em;
+                text-transform: uppercase;
             }}
-
-            .inline {{
-                display: inline;
+            tr:hover td {{
+                background: rgba(255,255,255,.015);
             }}
-
-            .bed-open {{
-                color: #ffb1b1;
+            .pill {{
+                display:inline-block;
+                padding:5px 10px;
+                border-radius:999px;
+                font-size:12px;
+                font-weight:800;
+                border: 1px solid transparent;
             }}
-
-            .two-col {{
-                display: grid;
-                grid-template-columns: 1fr 1fr;
-                gap: 16px;
-            }}
-
+            .pending {{ background:#4a2b0d; color:#ffd79a; border-color:#7a4a17; }}
+            .approved {{ background:#12381f; color:#b8f7cf; border-color:#1f8b4c; }}
+            .denied {{ background:#4a1414; color:#ffc9c9; border-color:#b33131; }}
+            .due {{ background:#5a1b16; color:#ffd0c8; border-color:#b84a3f; }}
+            .paid {{ background:#331919; color:#ffd9d5; border-color:#7a2a23; }}
+            .muted {{ background:#212121; color:#d0d0d0; border-color:#3b3b3b; }}
+            .info {{ background:#1f254d; color:white; border-color:#3949ab; }}
+            .small {{ color: var(--text-dim); font-size:13px; }}
+            .inline {{ display:inline; }}
+            .bed-open {{ color: var(--text-dim); }}
+            .two-col {{ display:grid; grid-template-columns:1fr 1fr; gap:16px; }}
             .week-banner {{
-                display: flex;
-                justify-content: space-between;
-                gap: 12px;
-                align-items: center;
-                flex-wrap: wrap;
-                margin-bottom: 12px;
+                display:flex;
+                justify-content:space-between;
+                gap:12px;
+                align-items:center;
+                flex-wrap:wrap;
+                margin-bottom:12px;
             }}
-
             .done-cell {{
-                border-left: 4px solid var(--accent);
-                background: rgba(217, 54, 54, 0.08);
+                border-left:4px solid var(--success);
+                background: rgba(31,139,76,.08);
             }}
-
-            .card h2 {{
-                font-size: 18px;
-                margin-bottom: 12px;
-            }}
-
-            @media (max-width: 900px) {{
-                .two-col {{ grid-template-columns: 1fr; }}
-                body {{ padding: 14px; }}
-                .hero-card h1 {{ font-size: 31px; }}
-                .hero-card {{ padding: 18px; }}
+            @media (max-width:900px) {{
+                .two-col {{ grid-template-columns:1fr; }}
+                body {{ padding:14px; }}
+                .topbar {{ padding: 16px; }}
+                .nav {{ padding: 10px; }}
+                h1 {{ font-size: 34px; }}
             }}
         </style>
-    </head>
-    <body>
-        {nav(request)}
-        <div class="page">{body}</div>
-    </body>
-    </html>
-    """
+    </head><body>{nav(request)}{body}</body></html>
+    """)
 
 
 @app.get("/login", response_class=HTMLResponse)
@@ -1033,51 +954,177 @@ def deleteevent(request: Request, event_id: int = Form(...)):
     if deny: return deny
     conn = db(); conn.execute("DELETE FROM events WHERE id=?", (event_id,)); conn.commit(); conn.close(); return RedirectResponse("/events", status_code=303)
 
+
 # Chores
 @app.get("/chores", response_class=HTMLResponse)
 def chores(request: Request):
-    conn = db(); current_week = get_setting(conn, "current_chore_week", "A")
-    rows = conn.execute("SELECT * FROM chores WHERE week_type=? ORDER BY floor, chore, day", (current_week,)).fetchall()
-    lookup = {(r["floor"], r["chore"], r["day"]): r for r in rows}
-    sections = []
-    for floor, chore_list in CHORE_LAYOUT.items():
-        body_rows = ""
-        for chore in chore_list:
-            day_cells = ""
-            for day in DAYS:
-                r = lookup[(floor, chore, day)]
-                resident_name = r["resident"] or "--"
-                status = r["status"] or "Pending"
-                cell_class = "done-cell" if status == "Done" else ""
-                if can_manage_chores(request):
-                    day_cells += f"<td class=\"{cell_class}\"><form method=\"post\" action=\"/updatechore\"><input type=\"hidden\" name=\"chore_id\" value=\"{r['id']}\"><select name=\"resident\">{resident_options(conn, r['resident'] or '')}</select><div>{status_badge(status)}</div><button name=\"action\" value=\"save\" class=\"alt\">Save</button><button name=\"action\" value=\"toggle\">{'Undo' if status == 'Done' else 'Done'}</button></form></td>"
-                else:
-                    day_cells += f"<td class=\"{cell_class}\"><div><strong>{resident_name}</strong></div><div>{status_badge(status)}</div></td>"
-            body_rows += f"<tr><td><strong>{chore}</strong></td>{day_cells}</tr>"
-        sections.append(f"<div class=\"card\"><h2>{floor}</h2><table><tr><th>Chore</th>{''.join(f'<th>{d[:3]}</th>' for d in DAYS)}</tr>{body_rows}</table></div>")
-    rollover = ""
+    conn = db()
+    current_week = get_setting(conn, "current_chore_week", "A")
+    other_week = "B" if current_week == "A" else "A"
+    today_name = date.today().strftime("%A")
+
+    current_sections = build_daily_readonly_sections(conn, current_week)
+    other_sections = build_daily_readonly_sections(conn, other_week)
+
+    today_rows = conn.execute(
+        "SELECT * FROM chores WHERE week_type=? AND day=? ORDER BY floor, chore",
+        (current_week, today_name),
+    ).fetchall()
+
+    today_table = "".join([
+        f"<tr><td>{r['floor']}</td><td>{r['chore']}</td><td>{r['resident'] or '--'}</td><td>{status_badge(r['status'])}</td></tr>"
+        for r in today_rows
+    ]) or "<tr><td colspan='4'>No chores set for today.</td></tr>"
+
+    manager_tools = ""
     if can_manage_chores(request):
-        rollover = '<form method="post" action="/rollover_week"><button>Close Out Week / Start Next Week</button></form>'
-    body = f"<div class=\"card\"><div class=\"week-banner\"><div><h2>Chore Calendar</h2><div class=\"small\">Current rotation week: <strong>{current_week}</strong></div></div><div>{rollover}</div></div><div class=\"small\">One resident per chore. Blank until assigned. Auto toggle for done / not done.</div></div>{''.join(sections)}"
-    conn.close(); return layout(request, "Chores", body)
+        weekly_editor = build_weekly_slot_editor(conn, current_week)
+        manager_tools = f"""
+        <div class="card">
+            <div class="week-banner">
+                <div>
+                    <h2>Weekly Chore Assignments</h2>
+                    <div class="small">Assign each chore once for the whole week. Residents still see chores by day below.</div>
+                </div>
+                <div>
+                    <form class="inline" method="post" action="/rollover_week">
+                        <button>Switch to Week {other_week}</button>
+                    </form>
+                    <form class="inline" method="post" action="/copy_week">
+                        <input type="hidden" name="source_week" value="{current_week}">
+                        <input type="hidden" name="target_week" value="{other_week}">
+                        <button class="alt">Copy {current_week} to {other_week}</button>
+                    </form>
+                    <form class="inline" method="post" action="/clear_week">
+                        <input type="hidden" name="week_type" value="{current_week}">
+                        <button class="danger">Clear Week {current_week}</button>
+                    </form>
+                </div>
+            </div>
+            <form method="post" action="/save_weekly_slots">
+                <input type="hidden" name="week_type" value="{current_week}">
+                {weekly_editor}
+                <button>Save Week Assignments</button>
+            </form>
+        </div>
+        """
+
+    body = f"""
+    <div class="card">
+        <div class="week-banner">
+            <div>
+                <h2>Chore Calendar</h2>
+                <div class="small">Current rotation week: <strong>{current_week}</strong></div>
+            </div>
+            <div class="small">Weekly assignment view. Status tracking stays separate from assignment editing.</div>
+        </div>
+    </div>
+    {manager_tools}
+    <div class="card"><h2>Today: {today_name} (Week {current_week})</h2><table><tr><th>Floor</th><th>Chore</th><th>Resident</th><th>Status</th></tr>{today_table}</table></div>
+    <div class="card"><h2>Week {current_week} Overview</h2><div class="small">This is the live week everyone is using now.</div></div>
+    {current_sections}
+    <div class="card"><h2>Week {other_week} Preview</h2><div class="small">This lets you check the other rotation without switching away from the current week.</div></div>
+    {other_sections}
+    """
+    conn.close()
+    return layout(request, "Chores", body)
+
+
+@app.post("/save_weekly_slots")
+async def save_weekly_slots(request: Request):
+    deny = choreboss_required(request)
+    if deny:
+        return deny
+    conn = db()
+    form = await request.form()
+    week_type = str(form.get("week_type", get_setting(conn, "current_chore_week", "A")))
+    get_week_rows(conn, week_type)
+    for floor, chore_list in CHORE_LAYOUT.items():
+        for chore in chore_list:
+            resident = str(form.get(weekly_chore_select_name(floor, chore), "")).strip()
+            for day in DAYS:
+                conn.execute(
+                    "UPDATE chores SET resident=? WHERE week_type=? AND floor=? AND chore=? AND day=?",
+                    (resident, week_type, floor, chore, day),
+                )
+    conn.commit()
+    conn.close()
+    return RedirectResponse("/chores", status_code=303)
+
 
 @app.post("/updatechore")
 def updatechore(request: Request, chore_id: int = Form(...), resident: str = Form(""), action: str = Form("save")):
     deny = choreboss_required(request)
-    if deny: return deny
-    conn = db(); row = conn.execute("SELECT * FROM chores WHERE id=?", (chore_id,)).fetchone()
+    if deny:
+        return deny
+    conn = db()
+    row = conn.execute("SELECT * FROM chores WHERE id=?", (chore_id,)).fetchone()
     if row:
         status = row["status"]
         if action == "toggle":
             status = "Pending" if status == "Done" else "Done"
-        conn.execute("UPDATE chores SET resident=?, status=? WHERE id=?", (resident, status, chore_id)); conn.commit()
-    conn.close(); return RedirectResponse("/chores", status_code=303)
+        if action == "save":
+            conn.execute("UPDATE chores SET resident=?, status=? WHERE id=?", (resident, status, chore_id))
+        else:
+            conn.execute("UPDATE chores SET status=? WHERE id=?", (status, chore_id))
+        conn.commit()
+    conn.close()
+    return RedirectResponse("/chores", status_code=303)
+
+
+@app.post("/copy_week")
+def copy_week(request: Request, source_week: str = Form(...), target_week: str = Form(...)):
+    deny = choreboss_required(request)
+    if deny:
+        return deny
+    conn = db()
+    get_week_rows(conn, source_week)
+    get_week_rows(conn, target_week)
+    for floor, chore_list in CHORE_LAYOUT.items():
+        for chore in chore_list:
+            source_row = conn.execute(
+                "SELECT resident FROM chores WHERE week_type=? AND floor=? AND chore=? AND day=?",
+                (source_week, floor, chore, DAYS[0]),
+            ).fetchone()
+            resident = source_row["resident"] if source_row else ""
+            for day in DAYS:
+                conn.execute(
+                    "UPDATE chores SET resident=?, status='Pending', note='' WHERE week_type=? AND floor=? AND chore=? AND day=?",
+                    (resident, target_week, floor, chore, day),
+                )
+    conn.commit()
+    conn.close()
+    return RedirectResponse("/chores", status_code=303)
+
+
+@app.post("/clear_week")
+def clear_week(request: Request, week_type: str = Form(...)):
+    deny = choreboss_required(request)
+    if deny:
+        return deny
+    conn = db()
+    conn.execute(
+        "UPDATE chores SET resident='', status='Pending', note='' WHERE week_type=?",
+        (week_type,),
+    )
+    conn.commit()
+    conn.close()
+    return RedirectResponse("/chores", status_code=303)
+
 
 @app.post("/rollover_week")
 def rollover_week(request: Request):
     deny = choreboss_required(request)
-    if deny: return deny
-    conn = db(); current_week = get_setting(conn, "current_chore_week", "A"); next_week = "B" if current_week == "A" else "A"; set_setting(conn, "current_chore_week", next_week); conn.execute("UPDATE chores SET status='Pending' WHERE week_type=?", (next_week,)); conn.commit(); conn.close(); return RedirectResponse("/chores", status_code=303)
+    if deny:
+        return deny
+    conn = db()
+    current_week = get_setting(conn, "current_chore_week", "A")
+    next_week = "B" if current_week == "A" else "A"
+    set_setting(conn, "current_chore_week", next_week)
+    conn.execute("UPDATE chores SET status='Pending' WHERE week_type=?", (next_week,))
+    conn.commit()
+    conn.close()
+    return RedirectResponse("/chores", status_code=303)
 
 # Rent
 @app.get("/rent", response_class=HTMLResponse)
