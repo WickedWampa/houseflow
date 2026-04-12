@@ -1,72 +1,43 @@
-/* === BASE === */
 body {
     margin: 0;
-    font-family: system-ui, -apple-system, Arial;
+    font-family: system-ui, Arial;
     background: #0b0b0b;
     color: #eaeaea;
 }
 
-/* === HEADER === */
+/* header */
 .topbar {
     display: flex;
     justify-content: space-between;
-    align-items: center;
-    padding: 22px 30px;
+    padding: 20px 30px;
     background: #111;
     border-bottom: 1px solid #222;
 }
 
-.topbar h1 {
-    margin: 0;
-    font-size: 28px;
-}
-
-.sub {
-    color: #888;
-    font-size: 13px;
-}
-
-/* === NAV === */
 .nav {
     display: flex;
     gap: 18px;
-    padding: 14px 30px;
+    padding: 12px 30px;
     border-bottom: 1px solid #222;
 }
 
 .nav a {
     color: #aaa;
     text-decoration: none;
-    font-size: 14px;
-    transition: all 0.2s ease;
 }
 
 .nav a:hover {
     color: #ff4d4d;
 }
 
-/* === GRID STATS === */
+/* layout */
 .grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-    gap: 16px;
+    gap: 14px;
     padding: 20px 30px;
 }
 
-.stat {
-    background: #141414;
-    padding: 18px;
-    border-radius: 12px;
-    border: 1px solid #222;
-    transition: all 0.2s ease;
-}
-
-.stat:hover {
-    transform: translateY(-3px);
-    border-color: #ff4d4d;
-}
-
-/* === CARDS === */
 .card {
     background: #121212;
     margin: 20px 30px;
@@ -75,40 +46,53 @@ body {
     border: 1px solid #222;
 }
 
-/* === BED MAP GRID === */
+/* stats */
+.stat {
+    background: #141414;
+    padding: 16px;
+    border-radius: 10px;
+    border: 1px solid #222;
+}
+
+/* bed map grid */
 .bedmap-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-    gap: 14px;
-    margin-top: 15px;
+    gap: 12px;
 }
 
-/* === BED TILE === */
+/* clickable wrapper */
+.bed-tile-link {
+    text-decoration: none;
+    color: inherit;
+    display: block;
+}
+
+/* tile */
 .bed-tile {
     background: #161616;
     border: 1px solid #222;
     border-radius: 12px;
     padding: 12px;
     text-align: center;
-    transition: all 0.2s ease;
     cursor: pointer;
+    transition: all 0.2s ease;
 }
 
-/* 🔥 HOVER MAGIC */
+/* 🔥 hover */
 .bed-tile:hover {
     transform: translateY(-4px) scale(1.03);
     border-color: #ff4d4d;
-    box-shadow: 0 0 10px rgba(255, 77, 77, 0.3);
+    box-shadow: 0 0 12px rgba(255, 77, 77, 0.35);
 }
 
-/* === TEXT === */
 .bed-tile strong {
     display: block;
     margin-bottom: 6px;
-    font-size: 14px;
     color: #ccc;
 }
 
+/* status colors */
 .bed-filled {
     color: #4caf50;
     font-weight: 600;
@@ -119,138 +103,24 @@ body {
     font-style: italic;
 }
 
-/* === BUTTONS === */
+/* buttons */
 button {
     background: #ff4d4d;
-    color: white;
     border: none;
-    padding: 10px 14px;
-    border-radius: 8px;
-    cursor: pointer;
-    transition: all 0.2s ease;
+    color: white;
+    padding: 8px 12px;
+    border-radius: 6px;
 }
 
-/* 🔥 BUTTON HOVER */
 button:hover {
     background: #ff1f1f;
-    transform: translateY(-1px);
 }
 
-/* === INPUTS === */
+/* inputs */
 input, select {
     background: #1a1a1a;
     border: 1px solid #333;
     color: #eee;
-    padding: 8px;
+    padding: 6px;
     border-radius: 6px;
-}
-
-/* FOCUS EFFECT */
-input:focus, select:focus {
-    outline: none;
-    border-color: #ff4d4d;
-    box-shadow: 0 0 5px rgba(255, 77, 77, 0.3);
-}
-/* smoother overall feel */
-* {
-    transition:
-        background-color 0.18s ease,
-        border-color 0.18s ease,
-        color 0.18s ease,
-        box-shadow 0.18s ease,
-        transform 0.18s ease;
-}
-
-/* stats feel more alive */
-.stat {
-    position: relative;
-    overflow: hidden;
-}
-
-.stat::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(120deg, transparent 0%, rgba(255,255,255,0.03) 45%, transparent 100%);
-    transform: translateX(-100%);
-}
-
-.stat:hover::after {
-    transform: translateX(100%);
-    transition: transform 0.7s ease;
-}
-
-.stat:hover {
-    box-shadow: 0 0 14px rgba(255, 77, 77, 0.12);
-}
-
-/* nav gets pill feel */
-.nav a {
-    padding: 8px 14px;
-    border-radius: 999px;
-}
-
-.nav a:hover {
-    background: rgba(255, 77, 77, 0.1);
-    box-shadow: inset 0 0 0 1px rgba(255, 77, 77, 0.2);
-}
-
-/* cards look richer */
-.card {
-    box-shadow: 0 8px 24px rgba(0,0,0,0.28);
-}
-
-/* bed tiles get stronger hierarchy */
-.bed-tile strong {
-    font-size: 15px;
-    letter-spacing: 0.02em;
-}
-
-.bed-tile {
-    min-height: 88px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-}
-
-/* open vs filled more obvious */
-.bed-filled {
-    color: #57d17b;
-    text-shadow: 0 0 10px rgba(87, 209, 123, 0.15);
-}
-
-.bed-open {
-    color: #9aa0a6;
-}
-
-/* tables cleaner */
-table {
-    border-collapse: collapse;
-    width: 100%;
-}
-
-th {
-    color: #cfcfcf;
-    font-weight: 600;
-    padding-bottom: 10px;
-}
-
-td {
-    padding: 10px 6px;
-    border-top: 1px solid rgba(255,255,255,0.05);
-}
-
-tr:hover td {
-    background: rgba(255,255,255,0.015);
-}
-
-/* section headings pop more */
-h2 {
-    margin-bottom: 14px;
-    font-size: 1.15rem;
-}
-
-/* subtle page breathing room on big sections */
-.card + .card {
-    margin-top: 22px;
 }
