@@ -552,17 +552,17 @@ def dashboard(request: Request):
     assigned = {r["bed"]: r["name"] for r in residents}
 
     bed_cards = []
-for bed in BEDS:
-    if bed in assigned:
-        content = f'<span class="bed-filled">{assigned[bed]}</span>'
-    else:
-        content = '<span class="bed-open">Open</span>'
+    for bed in BEDS:
+        if bed in assigned:
+            content = f'<span class="bed-filled">{assigned[bed]}</span>'
+        else:
+            content = '<span class="bed-open">Open</span>'
 
-    bed_cards.append(
-        f'<a class="bed-tile-link" href="/residents?bed={bed}">'
-        f'<div class="bed-tile"><strong>{bed}</strong><div>{content}</div></div>'
-        f'</a>'
-    )
+        bed_cards.append(
+            f'<a class="bed-tile-link" href="/residents?bed={bed}">'
+            f'<div class="bed-tile"><strong>{bed}</strong><div>{content}</div></div>'
+            f'</a>'
+        )
 
     upcoming_events = conn.execute("SELECT * FROM events WHERE event_date >= ? ORDER BY event_date, event_time LIMIT 5", (date.today().strftime("%Y-%m-%d"),)).fetchall()
     event_rows = "".join([f"<tr><td>{e['event_date']}</td><td>{e['title']}</td><td>{status_badge(e['event_type'])}</td></tr>" for e in upcoming_events]) or "<tr><td colspan='3'>No upcoming events.</td></tr>"
@@ -584,7 +584,7 @@ for bed in BEDS:
         <div class=\"stat\"><div>Overnight Requests</div><div class=\"num\">{overnight_pending}</div></div>
     </div>
     <div class=\"two-col\">
-        <div class=\"card\"><h2>Bed Map</h2><div class=\"grid\">{''.join(bed_cards)}</div></div>
+        <div class=\"card\"><h2>Bed Map</h2><div class=\"bedmap-grid\">{''.join(bed_cards)}</div></div>
         <div class=\"card\"><h2>Upcoming Anniversaries</h2><table><tr><th>Resident</th><th>When</th></tr>{upcoming_rows}</table></div>
     </div>
     <div class=\"two-col\">
@@ -598,14 +598,14 @@ for bed in BEDS:
 
 # Residents
 @app.get("/residents", response_class=HTMLResponse)
-def residents(request: Request):
+def residents(request: Request, bed: str = ""):
     conn = db()
     rows = conn.execute("SELECT * FROM residents ORDER BY bed").fetchall()
     taken = {r["bed"] for r in rows}
     available_beds = [b for b in BEDS if b not in taken]
     add_form = ""
     if is_manager(request):
-        bed_options = "".join([f'<option value="{b}">{b}</option>' for b in available_beds]) or '<option value="">No open beds</option>'
+        bed_options = "".join([f'<option value="{b}"{" selected" if b == bed else ""}>{b}</option>' for b in available_beds]) or '<option value="">No open beds</option>'
         add_form = f"""
         <div class=\"card\"><h2>Add Resident</h2>
             <form method=\"post\" action=\"/addresident\">
