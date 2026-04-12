@@ -173,3 +173,20 @@ h2 {
     margin-top: 0;
     margin-bottom: 12px;
 }
+/* Bed status colors */
+.bed-open {
+    color: #8f98a6;
+    font-style: italic;
+}
+
+.bed-filled {
+    color: #4ade80; /* green */
+    font-weight: 600;
+}
+
+/* Hover effect (feels modern) */
+.bed-tile:hover {
+    border-color: #d83b33;
+    transform: translateY(-2px);
+    transition: all 0.15s ease;
+}
