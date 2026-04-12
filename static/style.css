@@ -1,192 +1,153 @@
-/* ===== Base ===== */
+/* === BASE === */
 body {
     margin: 0;
-    font-family: Inter, Arial, sans-serif;
-    background: #0d0f13;
-    color: #e6e9ee;
+    font-family: system-ui, -apple-system, Arial;
+    background: #0b0b0b;
+    color: #eaeaea;
 }
 
-/* ===== Top Bar ===== */
+/* === HEADER === */
 .topbar {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 18px 26px;
-    background: #111318;
-    border-bottom: 1px solid #262b33;
+    padding: 22px 30px;
+    background: #111;
+    border-bottom: 1px solid #222;
 }
 
 .topbar h1 {
     margin: 0;
-    font-size: 1.6rem;
-    font-weight: 700;
+    font-size: 28px;
 }
 
 .sub {
-    color: #9aa3ad;
-    font-size: 0.85rem;
+    color: #888;
+    font-size: 13px;
 }
 
-/* ===== Nav ===== */
+/* === NAV === */
 .nav {
     display: flex;
-    gap: 16px;
-    padding: 12px 26px;
-    border-bottom: 1px solid #1f242c;
+    gap: 18px;
+    padding: 14px 30px;
+    border-bottom: 1px solid #222;
 }
 
 .nav a {
-    color: #b6bcc6;
+    color: #aaa;
     text-decoration: none;
-    font-size: 0.95rem;
-    padding: 6px 10px;
-    border-radius: 6px;
+    font-size: 14px;
+    transition: all 0.2s ease;
 }
 
 .nav a:hover {
-    background: #1a1f27;
-    color: #ffffff;
+    color: #ff4d4d;
 }
 
-/* ===== Layout ===== */
-.container {
-    padding: 22px 26px;
-}
-
-/* ===== Cards ===== */
-.card {
-    background: #151922;
-    border: 1px solid #262c35;
-    border-radius: 14px;
-    padding: 20px;
-    margin-bottom: 18px;
-}
-
-/* ===== Dashboard Stats ===== */
+/* === GRID STATS === */
 .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-    gap: 14px;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    padding: 20px 30px;
 }
 
 .stat {
-    background: #1a1f27;
-    border: 1px solid #2c333d;
+    background: #141414;
+    padding: 18px;
     border-radius: 12px;
-    padding: 16px;
+    border: 1px solid #222;
+    transition: all 0.2s ease;
 }
 
-.stat strong {
-    display: block;
-    font-size: 0.9rem;
-    color: #9aa3ad;
-    margin-bottom: 6px;
+.stat:hover {
+    transform: translateY(-3px);
+    border-color: #ff4d4d;
 }
 
-.stat div {
-    font-size: 1.3rem;
-    font-weight: 700;
-    color: #ffffff;
+/* === CARDS === */
+.card {
+    background: #121212;
+    margin: 20px 30px;
+    padding: 20px;
+    border-radius: 14px;
+    border: 1px solid #222;
 }
 
-/* ===== Bed Map Tiles ===== */
+/* === BED MAP GRID === */
 .bedmap-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-    gap: 12px;
-    margin-top: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 14px;
+    margin-top: 15px;
 }
 
+/* === BED TILE === */
 .bed-tile {
-    background: #1a1f27;
-    border: 1px solid #2c333d;
+    background: #161616;
+    border: 1px solid #222;
     border-radius: 12px;
-    padding: 14px;
+    padding: 12px;
+    text-align: center;
+    transition: all 0.2s ease;
+    cursor: pointer;
 }
 
+/* 🔥 HOVER MAGIC */
+.bed-tile:hover {
+    transform: translateY(-4px) scale(1.03);
+    border-color: #ff4d4d;
+    box-shadow: 0 0 10px rgba(255, 77, 77, 0.3);
+}
+
+/* === TEXT === */
 .bed-tile strong {
     display: block;
-    color: #ffffff;
     margin-bottom: 6px;
-}
-
-.bed-open {
-    color: #8f98a6;
-    font-style: italic;
-}
-
-/* ===== Forms ===== */
-input, select {
-    background: #1a1f27;
-    border: 1px solid #2c333d;
-    color: #e6e9ee;
-    padding: 8px 10px;
-    border-radius: 8px;
-    margin-right: 8px;
-}
-
-input::placeholder {
-    color: #7f8894;
-}
-
-input:focus, select:focus {
-    outline: none;
-    border-color: #d83b33;
-}
-
-/* ===== Buttons ===== */
-button {
-    background: #d83b33;
-    color: white;
-    border: none;
-    padding: 8px 14px;
-    border-radius: 8px;
-    cursor: pointer;
-    font-weight: 600;
-}
-
-button:hover {
-    background: #b92f28;
-}
-
-/* ===== Tables ===== */
-table {
-    width: 100%;
-    border-collapse: collapse;
-}
-
-th {
-    text-align: left;
-    color: #9aa3ad;
-    font-size: 0.85rem;
-    padding: 10px 6px;
-    border-bottom: 1px solid #262c35;
-}
-
-td {
-    padding: 10px 6px;
-    border-bottom: 1px solid #1f242c;
-}
-
-/* ===== Headings ===== */
-h2 {
-    margin-top: 0;
-    margin-bottom: 12px;
-}
-/* Bed status colors */
-.bed-open {
-    color: #8f98a6;
-    font-style: italic;
+    font-size: 14px;
+    color: #ccc;
 }
 
 .bed-filled {
-    color: #4ade80; /* green */
+    color: #4caf50;
     font-weight: 600;
 }
 
-/* Hover effect (feels modern) */
-.bed-tile:hover {
-    border-color: #d83b33;
-    transform: translateY(-2px);
-    transition: all 0.15s ease;
+.bed-open {
+    color: #888;
+    font-style: italic;
+}
+
+/* === BUTTONS === */
+button {
+    background: #ff4d4d;
+    color: white;
+    border: none;
+    padding: 10px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+/* 🔥 BUTTON HOVER */
+button:hover {
+    background: #ff1f1f;
+    transform: translateY(-1px);
+}
+
+/* === INPUTS === */
+input, select {
+    background: #1a1a1a;
+    border: 1px solid #333;
+    color: #eee;
+    padding: 8px;
+    border-radius: 6px;
+}
+
+/* FOCUS EFFECT */
+input:focus, select:focus {
+    outline: none;
+    border-color: #ff4d4d;
+    box-shadow: 0 0 5px rgba(255, 77, 77, 0.3);
 }
