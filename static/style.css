@@ -411,3 +411,44 @@ form {
         font-size: 1.85rem;
     }
 }
+/* Force Bed Map into tile grid */
+.card .grid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)) !important;
+    gap: 14px !important;
+    max-width: 100% !important;
+    margin: 12px 0 0 0 !important;
+}
+
+.card .grid .stat {
+    display: flex !important;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: 110px;
+    padding: 16px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background:
+        linear-gradient(180deg, rgba(216, 59, 51, 0.05), rgba(216, 59, 51, 0)),
+        linear-gradient(180deg, var(--panel-2), #181c22);
+    box-shadow: var(--shadow);
+}
+
+.card .grid .stat strong {
+    display: block;
+    font-size: 1rem;
+    font-weight: 800;
+    color: #fff;
+    margin-bottom: 8px;
+}
+
+.card .grid .stat div {
+    color: var(--text-dim);
+    font-size: 0.95rem;
+}
+
+.card .grid .stat .bed-open {
+    color: var(--text-soft);
+    font-style: italic;
+}
