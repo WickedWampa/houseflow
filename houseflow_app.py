@@ -550,17 +550,23 @@ def dashboard(request: Request):
     upcoming_rows = "".join([f"<tr><td>{name}</td><td>{label}</td></tr>" for _, name, label in upcoming[:5]]) or "<tr><td colspan='2'>No anniversary dates yet.</td></tr>"
 
     assigned = {r["bed"]: r["name"] for r in residents}
+    assigned_rows = {r["bed"]: r for r in residents}
 
     bed_cards = []
     for bed in BEDS:
-        if bed in assigned:
-            content = f'<span class="bed-filled">{assigned[bed]}</span>'
+        if bed in assigned_rows:
+            row = assigned_rows[bed]
+            content = f'<span class="bed-filled">{row["name"]}</span>'
+            href = f'/residents?highlight_id={row["id"]}#resident-{row["id"]}'
+            tile_class = 'bed-tile occupied'
         else:
             content = '<span class="bed-open">Open</span>'
+            href = f'/residents?bed={bed}#add-resident'
+            tile_class = 'bed-tile open'
 
         bed_cards.append(
-            f'<a class="bed-tile-link" href="/residents?bed={bed}">'
-            f'<div class="bed-tile"><strong>{bed}</strong><div>{content}</div></div>'
+            f'<a class="bed-tile-link" href="{href}">'
+            f'<div class="{tile_class}"><strong>{bed}</strong><div>{content}</div></div>'
             f'</a>'
         )
 
@@ -598,16 +604,20 @@ def dashboard(request: Request):
 
 # Residents
 @app.get("/residents", response_class=HTMLResponse)
-def residents(request: Request, bed: str = ""):
+def residents(request: Request, bed: str = "", highlight_id: int = 0):
     conn = db()
     rows = conn.execute("SELECT * FROM residents ORDER BY bed").fetchall()
     taken = {r["bed"] for r in rows}
     available_beds = [b for b in BEDS if b not in taken]
     add_form = ""
     if is_manager(request):
-        bed_options = "".join([f'<option value="{b}"{" selected" if b == bed else ""}>{b}</option>' for b in available_beds]) or '<option value="">No open beds</option>'
+        bed_options = "".join([
+            f'<option value="{b}"{" selected" if b == bed else ""}>{b}</option>'
+            for b in available_beds
+        ]) or '<option value="">No open beds</option>'
+        selected_note = f'<div class="small">Selected bed: <strong>{bed}</strong></div>' if bed else ""
         add_form = f"""
-        <div class=\"card\"><h2>Add Resident</h2>
+        <div class=\"card\" id=\"add-resident\"><h2>Add Resident</h2>{selected_note}
             <form method=\"post\" action=\"/addresident\">
                 <input name=\"name\" placeholder=\"Name\" required>
                 <input name=\"phone\" placeholder=\"Phone\">
@@ -628,7 +638,8 @@ def residents(request: Request, bed: str = ""):
             <form class=\"inline\" method=\"post\" action=\"/updateresident\"><input type=\"hidden\" name=\"resident_id\" value=\"{r['id']}\"><input type=\"text\" name=\"name\" value=\"{r['name'] or ''}\"><input type=\"text\" name=\"phone\" value=\"{r['phone'] or ''}\"><input type=\"date\" name=\"sobriety_date\" value=\"{r['sobriety_date'] or ''}\"><input type=\"text\" name=\"manager_notes\" value=\"{r['manager_notes'] or ''}\" placeholder=\"Manager notes\"><button class=\"alt\">Update</button></form>
             <form class=\"inline\" method=\"post\" action=\"/deleteresident\"><input type=\"hidden\" name=\"resident_id\" value=\"{r['id']}\"><button class=\"danger\">Remove</button></form>
             """
-        table_rows += f"<tr><td>{r['name']}</td><td>{r['bed']}</td><td>{r['phone'] or ''}</td><td>{r['sobriety_date'] or ''}</td><td>{anniversary_text(r['sobriety_date'])}</td><td>{note_cell}</td><td>{actions}</td></tr>"
+        row_class = "resident-highlight" if highlight_id and r["id"] == highlight_id else ""
+        table_rows += f"<tr id=\"resident-{r['id']}\" class=\"{row_class}\"><td>{r['name']}</td><td>{r['bed']}</td><td>{r['phone'] or ''}</td><td>{r['sobriety_date'] or ''}</td><td>{anniversary_text(r['sobriety_date'])}</td><td>{note_cell}</td><td>{actions}</td></tr>"
     if not table_rows:
         table_rows = "<tr><td colspan='7'>No residents yet.</td></tr>"
     notes_col = "<th>Manager Notes</th>" if is_manager(request) else "<th></th>"
