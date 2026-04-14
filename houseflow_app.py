@@ -760,174 +760,63 @@ def deleteevent(request: Request, event_id: int = Form(...)):
     if deny: return deny
     conn = db(); conn.execute("DELETE FROM events WHERE id=?", (event_id,)); conn.commit(); conn.close(); return RedirectResponse("/events", status_code=303)
 
+# HouseFlow Chore Checkoff Upgrade
 
-# Chores
 @app.get("/chores", response_class=HTMLResponse)
 def chores(request: Request):
     conn = db()
     current_week = get_setting(conn, "current_chore_week", "A")
-    other_week = "B" if current_week == "A" else "A"
-    today_name = date.today().strftime("%A")
+    today = date.today().strftime("%A")
 
-    current_sections = build_daily_readonly_sections(conn, current_week)
-    other_sections = build_daily_readonly_sections(conn, other_week)
-
-    today_rows = conn.execute(
+    rows = conn.execute(
         "SELECT * FROM chores WHERE week_type=? AND day=? ORDER BY floor, chore",
-        (current_week, today_name),
+        (current_week, today)
     ).fetchall()
 
-    today_table = "".join([
-        f"<tr><td>{r['floor']}</td><td>{r['chore']}</td><td>{r['resident'] or '--'}</td><td>{status_badge(r['status'])}</td></tr>"
-        for r in today_rows
-    ]) or "<tr><td colspan='4'>No chores set for today.</td></tr>"
-
-    manager_tools = ""
-    if can_manage_chores(request):
-        weekly_editor = build_weekly_slot_editor(conn, current_week)
-        manager_tools = f"""
-        <div class="card">
-            <div class="week-banner">
-                <div>
-                    <h2>Weekly Chore Assignments</h2>
-                    <div class="small">Assign each chore once for the whole week. Residents still see chores by day below.</div>
-                </div>
-                <div>
-                    <form class="inline" method="post" action="/rollover_week">
-                        <button>Switch to Week {other_week}</button>
-                    </form>
-                    <form class="inline" method="post" action="/copy_week">
-                        <input type="hidden" name="source_week" value="{current_week}">
-                        <input type="hidden" name="target_week" value="{other_week}">
-                        <button class="alt">Copy {current_week} to {other_week}</button>
-                    </form>
-                    <form class="inline" method="post" action="/clear_week">
-                        <input type="hidden" name="week_type" value="{current_week}">
-                        <button class="danger">Clear Week {current_week}</button>
-                    </form>
-                </div>
-            </div>
-            <form method="post" action="/save_weekly_slots">
-                <input type="hidden" name="week_type" value="{current_week}">
-                {weekly_editor}
-                <button>Save Week Assignments</button>
+    table_rows = ""
+    for r in rows:
+        toggle_button = ""
+        if can_manage_chores(request):
+            new_status = "Done" if r["status"] != "Done" else "Pending"
+            toggle_button = f"""
+            <form method="post" action="/toggle_chore" class="inline">
+                <input type="hidden" name="id" value="{r['id']}">
+                <input type="hidden" name="status" value="{new_status}">
+                <button>{"Mark Done" if new_status=="Done" else "Undo"}</button>
             </form>
-        </div>
+            """
+
+        table_rows += f"""
+        <tr>
+            <td>{r['floor']}</td>
+            <td>{r['chore']}</td>
+            <td>{r['resident'] or '--'}</td>
+            <td>{status_badge(r['status'])}</td>
+            <td>{toggle_button}</td>
+        </tr>
         """
 
     body = f"""
     <div class="card">
-        <div class="week-banner">
-            <div>
-                <h2>Chore Calendar</h2>
-                <div class="small">Current rotation week: <strong>{current_week}</strong></div>
-            </div>
-            <div class="small">Weekly assignment view. Status tracking stays separate from assignment editing.</div>
-        </div>
+        <h2>Today's Chores ({today})</h2>
+        <table>
+            <tr><th>Floor</th><th>Chore</th><th>Resident</th><th>Status</th><th>Action</th></tr>
+            {table_rows}
+        </table>
     </div>
-    {manager_tools}
-    <div class="card"><h2>Today: {today_name} (Week {current_week})</h2><table><tr><th>Floor</th><th>Chore</th><th>Resident</th><th>Status</th></tr>{today_table}</table></div>
-    <div class="card"><h2>Week {current_week} Overview</h2><div class="small">This is the live week everyone is using now.</div></div>
-    {current_sections}
-    <div class="card"><h2>Week {other_week} Preview</h2><div class="small">This lets you check the other rotation without switching away from the current week.</div></div>
-    {other_sections}
     """
     conn.close()
     return layout(request, "Chores", body)
 
 
-@app.post("/save_weekly_slots")
-async def save_weekly_slots(request: Request):
+@app.post("/toggle_chore")
+def toggle_chore(request: Request, id: int = Form(...), status: str = Form(...)):
     deny = choreboss_required(request)
     if deny:
         return deny
+
     conn = db()
-    form = await request.form()
-    week_type = str(form.get("week_type", get_setting(conn, "current_chore_week", "A")))
-    get_week_rows(conn, week_type)
-    for floor, chore_list in CHORE_LAYOUT.items():
-        for chore in chore_list:
-            resident = str(form.get(weekly_chore_select_name(floor, chore), "")).strip()
-            for day in DAYS:
-                conn.execute(
-                    "UPDATE chores SET resident=? WHERE week_type=? AND floor=? AND chore=? AND day=?",
-                    (resident, week_type, floor, chore, day),
-                )
-    conn.commit()
-    conn.close()
-    return RedirectResponse("/chores", status_code=303)
-
-
-@app.post("/updatechore")
-def updatechore(request: Request, chore_id: int = Form(...), resident: str = Form(""), action: str = Form("save")):
-    deny = choreboss_required(request)
-    if deny:
-        return deny
-    conn = db()
-    row = conn.execute("SELECT * FROM chores WHERE id=?", (chore_id,)).fetchone()
-    if row:
-        status = row["status"]
-        if action == "toggle":
-            status = "Pending" if status == "Done" else "Done"
-        if action == "save":
-            conn.execute("UPDATE chores SET resident=?, status=? WHERE id=?", (resident, status, chore_id))
-        else:
-            conn.execute("UPDATE chores SET status=? WHERE id=?", (status, chore_id))
-        conn.commit()
-    conn.close()
-    return RedirectResponse("/chores", status_code=303)
-
-
-@app.post("/copy_week")
-def copy_week(request: Request, source_week: str = Form(...), target_week: str = Form(...)):
-    deny = choreboss_required(request)
-    if deny:
-        return deny
-    conn = db()
-    get_week_rows(conn, source_week)
-    get_week_rows(conn, target_week)
-    for floor, chore_list in CHORE_LAYOUT.items():
-        for chore in chore_list:
-            source_row = conn.execute(
-                "SELECT resident FROM chores WHERE week_type=? AND floor=? AND chore=? AND day=?",
-                (source_week, floor, chore, DAYS[0]),
-            ).fetchone()
-            resident = source_row["resident"] if source_row else ""
-            for day in DAYS:
-                conn.execute(
-                    "UPDATE chores SET resident=?, status='Pending', note='' WHERE week_type=? AND floor=? AND chore=? AND day=?",
-                    (resident, target_week, floor, chore, day),
-                )
-    conn.commit()
-    conn.close()
-    return RedirectResponse("/chores", status_code=303)
-
-
-@app.post("/clear_week")
-def clear_week(request: Request, week_type: str = Form(...)):
-    deny = choreboss_required(request)
-    if deny:
-        return deny
-    conn = db()
-    conn.execute(
-        "UPDATE chores SET resident='', status='Pending', note='' WHERE week_type=?",
-        (week_type,),
-    )
-    conn.commit()
-    conn.close()
-    return RedirectResponse("/chores", status_code=303)
-
-
-@app.post("/rollover_week")
-def rollover_week(request: Request):
-    deny = choreboss_required(request)
-    if deny:
-        return deny
-    conn = db()
-    current_week = get_setting(conn, "current_chore_week", "A")
-    next_week = "B" if current_week == "A" else "A"
-    set_setting(conn, "current_chore_week", next_week)
-    conn.execute("UPDATE chores SET status='Pending' WHERE week_type=?", (next_week,))
+    conn.execute("UPDATE chores SET status=? WHERE id=?", (status, id))
     conn.commit()
     conn.close()
     return RedirectResponse("/chores", status_code=303)
